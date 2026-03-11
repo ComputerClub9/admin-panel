@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZeroWallet Admin | Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root { --bg: #0b0e14; --card: #161b22; --accent: #00f2ff; --text: #e6edf3; }
+        body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .card { background: var(--card); padding: 20px; border-radius: 16px; border: 1px solid #30363d; box-shadow: 0 4px 20px rgba(0,0,0,0.5); backdrop-filter: blur(10px); }
+        .card h3 { margin: 0 0 10px 0; font-size: 0.9rem; color: #8b949e; text-transform: uppercase; }
+        .card .value { font-size: 1.8rem; font-weight: bold; color: var(--accent); }
+        table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 16px; overflow: hidden; margin-top: 10px; }
+        th { text-align: left; padding: 15px; background: #21262d; color: #8b949e; }
+        td { padding: 15px; border-bottom: 1px solid #30363d; }
+        .status-pill { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; text-transform: uppercase; }
+        .status-approved { background: rgba(0, 255, 136, 0.1); color: #00ff88; }
+        .status-rejected { background: rgba(255, 68, 68, 0.1); color: #ff4444; }
+        .status-pending { background: rgba(255, 170, 0, 0.1); color: #ffaa00; }
+        .neon-text { text-shadow: 0 0 10px var(--accent); color: var(--accent); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 class="neon-text">ZeroWallet Dashboard</h1>
+            <div id="status">📡 Online</div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="card">
+                <h3>Выручка (Сегодня)</h3>
+                <div id="today-revenue" class="value">0 ₸</div>
+            </div>
+            <div class="card">
+                <h3>Всего заказов (24ч)</h3>
+                <div id="total-orders" class="value">0</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Последние транзакции</h3>
+            <table id="orders-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Тип</th>
+                        <th>Сумма</th>
+                        <th>Статус</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body">
+                    <tr><td colspan="4" style="text-align:center;">Загрузка данных...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // --- КОНФИГУРАЦИЯ ---
+        const SUPABASE_URL = "https://lqasmqtuqxylncopszhq.supabase.co";
+        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxYXNtcXR1cXh5bG5jb3BzemhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwMjA3NDgsImV4cCI6MjA4ODU5Njc0OH0.VBhbb1sLgkCHhw8sGTImX8bzfCNWvAIzS64jWAtSJ0Q"; 
+        // ---------------------
+
+        const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        async function loadData() {
+            const now = new Date();
+            const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+
+            const { data, error } = await client
+                .from('orders')
+                .select('*')
+                .gte('created_at', startOfDay)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error("Ошибка Supabase:", error.message);
+                document.getElementById('status').innerText = "❌ Ошибка подключения";
+                return;
+            }
+
+            const body = document.getElementById('table-body');
+            body.innerHTML = '';
+            let totalRevenue = 0;
+
+            if (data.length === 0) {
+                body.innerHTML = '<tr><td colspan="4" style="text-align:center;">Сегодня заказов пока нет</td></tr>';
+            }
+
+            data.forEach(order => {
+                if (order.status === 'approved') {
+                    totalRevenue += order.amount;
+                }
+                
+                const statusClass = `status-${order.status || 'pending'}`;
+                
+                body.innerHTML += `
+                    <tr>
+                        <td>#${order.id}</td>
+                        <td>${order.type}</td>
+                        <td><b>${order.amount} ₸</b></td>
+                        <td><span class="status-pill ${statusClass}">${order.status || 'pending'}</span></td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('today-revenue').innerText = `${totalRevenue} ₸`;
+            document.getElementById('total-orders').innerText = data.length;
+            document.getElementById('status').innerText = "📡 Online";
+        }
+
+        // Запуск при загрузке
+        loadData();
+        // Автообновление каждые 15 секунд
+        setInterval(loadData, 15000);
+    </script>
+</body>
+</html>
